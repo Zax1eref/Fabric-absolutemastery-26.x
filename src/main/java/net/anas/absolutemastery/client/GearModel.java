@@ -1,0 +1,109 @@
+package net.anas.absolutemastery.client;
+
+import net.anas.absolutemastery.AbsoluteMastery;
+import net.anas.absolutemastery.Skill;
+import net.anas.absolutemastery.client.Arsenal.Piece;
+import net.fabricmc.fabric.api.client.rendering.v1.RenderStateDataKey;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.player.PlayerModel;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import org.joml.Vector3f;
+
+import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/** A player of whom only the gear can be seen. */
+public final class GearModel extends PlayerModel {
+    /** How much of the gear of every skill has formed on screen, from 0 to 3, or nothing for a player without any. */
+    public static final RenderStateDataKey<float[]> RANKS = RenderStateDataKey.create(() -> "absolute-mastery:ranks");
+
+    /** The same, and behind it the time at which that was true. */
+    private static final Map<Player, float[]> SEEN = new WeakHashMap<>();
+    /** Ranks per tick. */
+    private static final float SPEED = 0.08F;
+
+    private final List<Piece> pieces;
+    private final Shard.Flow flow;
+
+    GearModel(ModelPart root, boolean slim, List<Piece> pieces, Shard.Flow flow) {
+        super(root, slim);
+        this.pieces = pieces;
+        this.flow = flow;
+    }
+
+    /** Lets everything form and vanish towards what the server says. */
+    public static float[] ranks(Player player, float partialTicks) {
+        Skill[] skills = Skill.values();
+        float[] seen = SEEN.computeIfAbsent(player, p -> new float[skills.length + 1]);
+        float now = player.tickCount + partialTicks;
+        float step = SPEED * Mth.clamp(now - seen[skills.length], 0, 20);
+        seen[skills.length] = now;
+        boolean any = false;
+        for (int i = 0; i < skills.length; i++) {
+            seen[i] = Mth.approach(seen[i], AbsoluteMastery.shown(player, skills[i]), step);
+            any |= seen[i] > 0;
+        }
+        return any ? seen.clone() : null;
+    }
+
+    @Override
+    public void setupAnim(AvatarRenderState state) {
+        super.setupAnim(state);
+        this.show(state.getData(RANKS), state.ageInTicks);
+    }
+
+    /** Expects every part in its own pose. */
+    void show(float[] ranks, float time) {
+        this.flow.time = time;
+        for (int i = 0; i < this.pieces.size(); i++) {
+            Piece piece = this.pieces.get(i);
+            ModelPart part = piece.links().getFirst();
+            // the pieces of a rank come one after the other
+            float formed = Mth.clamp((ranks[piece.skill().ordinal()] - piece.rank() + 1) * 1.75F - i % 6 * 0.15F, 0, 1);
+            part.visible = formed > 0;
+            if (part.visible) {
+                move(piece, part, time);
+                float missing = (1 - formed) * (1 - formed);
+                part.offsetPos(new Vector3f(piece.away()).mul(16 * missing));
+                float size = Math.min(1, formed * 2);
+                part.xScale *= size;
+                part.yScale *= size;
+                part.zScale *= size;
+            }
+        }
+    }
+
+    private static void move(Piece piece, ModelPart part, float time) {
+        float phase = piece.phase();
+        switch (piece.motion()) {
+            case SWAY -> {
+                for (int i = 0; i < piece.links().size(); i++) {
+                    ModelPart link = piece.links().get(i);
+                    link.xRot += 0.05F * Mth.sin(time * 0.07F + phase - i * 0.5F);
+                    link.zRot += 0.06F * Mth.sin(time * 0.05F + phase - i * 0.5F);
+                }
+            }
+            case SPIN -> piece.links().getLast().yRot += time * 0.35F;
+            case HOVER -> part.offsetPos(new Vector3f(piece.away()).mul(0.9F + 0.9F * Mth.sin(time * 0.08F + Math.abs(part.zRot) * 2)));
+            case ORBIT -> { // its place is given as a radius and a part of the circle
+                float angle = Mth.TWO_PI * part.z + time * (piece.rank() == 2 ? 0.035F : -0.05F);
+                float radius = part.x;
+                part.x = radius * Mth.sin(angle);
+                part.z = radius * Mth.cos(angle);
+                part.y += 0.7F * Mth.sin(time * 0.06F + angle * 2);
+                part.yRot += angle;
+            }
+            case FLICKER -> part.yScale = 1 + 0.14F * Mth.sin(time * 0.31F + phase) + 0.08F * Mth.sin(time * 0.53F + phase * 1.7F);
+            case RIPPLE -> {
+                float way = Mth.frac(time * 0.03F + phase / 2.4F / 3);
+                part.xScale = part.zScale = Mth.sin(way * Mth.PI);
+                part.offsetPos(new Vector3f(piece.away()).mul(5 * way));
+            }
+            case STILL -> {
+            }
+        }
+    }
+}

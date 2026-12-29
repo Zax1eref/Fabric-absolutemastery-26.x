@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "absolute-mastery-test",
+  "version": "1.0.0",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["net.anas.absolutemastery.test.AbsoluteMasteryTest"]
+  }
+}

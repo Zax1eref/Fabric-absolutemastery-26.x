@@ -1,0 +1,19 @@
+{
+  "required": true,
+  "package": "net.anas.absolutemastery.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "FishingHookMixin",
+    "FishingRodItemMixin",
+    "LivingEntityMixin",
+    "PlayerMixin",
+    "ServerPlayerMixin"
+  ],
+  "client": [
+    "client.AvatarRendererMixin",
+    "client.MinecraftMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
