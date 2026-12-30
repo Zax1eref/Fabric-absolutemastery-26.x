@@ -15,12 +15,15 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.equipment.Equippable;
 
 import java.util.Arrays;
 import java.util.EnumMap;
@@ -30,7 +33,7 @@ public final class AbsoluteMastery implements ModInitializer {
     /** How well every skill is mastered, from 0 to {@link Skill#MAX_LEVEL}. */
     private static final AttachmentType<Map<Skill, Float>> PRACTICE = AttachmentRegistry.create(id("practice"), builder -> builder
             .persistent(Codec.unboundedMap(Skill.CODEC, Codec.FLOAT)).copyOnDeath()
-            .syncWith(ByteBufCodecs.map(size -> new EnumMap<>(Skill.class), Skill.STREAM_CODEC, ByteBufCodecs.FLOAT), AttachmentSyncPredicate.targetOnly()));
+            .syncWith(ByteBufCodecs.map(size -> new EnumMap<>(Skill.class), Skill.STREAM_CODEC, ByteBufCodecs.FLOAT), AttachmentSyncPredicate.all()));
 
     /** The ranks of the skills that were used a moment ago: everybody can see their gear. */
     private static final AttachmentType<Map<Skill, Integer>> SHOWN = AttachmentRegistry.create(id("shown"), builder -> builder
@@ -77,7 +80,7 @@ public final class AbsoluteMastery implements ModInitializer {
                 }))));
     }
 
-    /** Works on both sides, but a client only knows it about its own player. */
+    /** Works on both sides, for every player. */
     public static float practice(Player player, Skill skill) {
         return player.getAttachedOrElse(PRACTICE, Map.of()).getOrDefault(skill, 0F);
     }
@@ -88,6 +91,17 @@ public final class AbsoluteMastery implements ModInitializer {
 
     public static boolean technique(Player player, Skill skill) {
         return level(player, skill) >= Skill.TECHNIQUE;
+    }
+
+    public static boolean mastered(Player player, Skill skill) {
+        return level(player, skill) >= Skill.MAX_LEVEL;
+    }
+
+    /** Whether nothing is left of the old surface: of a tool always, of what is worn while the gear is out. */
+    public static boolean fused(Player player, ItemStack item) {
+        Equippable worn = item.get(DataComponents.EQUIPPABLE);
+        boolean armor = worn != null && worn.slot().isArmor();
+        return Arrays.stream(Skill.values()).anyMatch(skill -> mastered(player, skill) && (skill.tool.test(item) || armor && shown(player, skill) > 0));
     }
 
     static void setPractice(ServerPlayer player, Skill skill, float practice) {

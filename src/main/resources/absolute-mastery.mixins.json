@@ -5,12 +5,17 @@
   "mixins": [
     "FishingHookMixin",
     "FishingRodItemMixin",
+    "ItemStackMixin",
     "LivingEntityMixin",
     "PlayerMixin",
+    "ProjectileWeaponItemMixin",
     "ServerPlayerMixin"
   ],
   "client": [
     "client.AvatarRendererMixin",
+    "client.EquipmentLayerRendererMixin",
+    "client.ItemModelResolverMixin",
+    "client.LayerRenderStateMixin",
     "client.MinecraftMixin"
   ],
   "injectors": {

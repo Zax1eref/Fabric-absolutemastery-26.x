@@ -18,8 +18,8 @@ import net.minecraft.world.entity.player.PlayerModelType;
 
 /** The gear of the skills that a player is using. */
 public final class GearLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-    private static final RenderType GEAR = RenderTypes.entityCutout(AbsoluteMastery.id("textures/entity/gear.png"));
-    private static final RenderType LIGHT = RenderTypes.eyes(AbsoluteMastery.id("textures/entity/gear_light.png"));
+    static final RenderType GEAR = RenderTypes.entityCutout(AbsoluteMastery.id("textures/entity/gear.png"));
+    static final RenderType LIGHT = RenderTypes.eyes(AbsoluteMastery.id("textures/entity/gear_light.png"));
 
     /** What is solid and what is light. */
     private record Models(GearModel gear, GearModel light) {

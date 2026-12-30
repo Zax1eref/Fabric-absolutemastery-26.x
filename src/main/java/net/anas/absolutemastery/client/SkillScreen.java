@@ -5,6 +5,8 @@ import net.anas.absolutemastery.Skill;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.world.item.ItemStack;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -51,8 +53,19 @@ final class SkillScreen extends Wheel {
 
     @Override
     void dress(AvatarRenderState state, int chosen, float age) {
-        float[] ranks = new float[SKILLS.length];
+        float[] ranks = new float[SKILLS.length * 2];
         ranks[chosen] = Math.min(3, age * 0.12F);
+        ranks[SKILLS.length + chosen] = 1;
         state.setData(GearModel.RANKS, ranks);
+        state.setData(Fusion.KEY, this.fusion(chosen, age, ItemStack.EMPTY));
+        state.rightHandItemState.setData(Fusion.KEY, this.fusion(chosen, age, state.rightHandItemStack));
+        state.leftHandItemState.setData(Fusion.KEY, this.fusion(chosen, age, state.leftHandItemStack));
+    }
+
+    /** Of an item, or of what is worn for an empty one. */
+    private @Nullable Fusion fusion(int chosen, float age, ItemStack item) {
+        Skill skill = SKILLS[chosen];
+        float level = Math.min(Skill.MAX_LEVEL, age * 4);
+        return !item.isEmpty() && !skill.tool.test(item) ? null : new Fusion(level, skill, level == Skill.MAX_LEVEL ? Relic.of(skill, this.minecraft.player, item, 0) : null);
     }
 }

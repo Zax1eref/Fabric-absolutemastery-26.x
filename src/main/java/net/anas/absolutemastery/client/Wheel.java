@@ -4,6 +4,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.network.chat.Component;
@@ -37,6 +38,8 @@ abstract class Wheel extends Screen {
     private int color;
     private float since;
     private float last;
+    /** Whether the mouse is over the switch for the armor. */
+    private boolean over;
 
     Wheel(String title, String caption, KeyMapping key, int chosen) {
         super(Component.literal(title));
@@ -68,6 +71,7 @@ abstract class Wheel extends Screen {
                 this.choose(i, now);
             }
         }
+        this.over = Math.abs(mouseX / zoom - left - X) < 70 && Math.abs(mouseY / zoom - top - 263) < 7;
         Entry entry = this.entry(this.chosen);
         if (this.last == 0) {
             this.color = ARGB.opaque(entry.color);
@@ -111,6 +115,7 @@ abstract class Wheel extends Screen {
             float glow = i == this.chosen ? 0.85F + 0.15F * Mth.sin(now * 0.15F) : 0;
             Holo.medallion(graphics, other.icon, this.x(i), this.y(i), i == this.chosen ? 27 + 4 * reach : 27, other.part, other.color, glow, 1, now);
         }
+        Holo.caps(graphics, this.font, "[Space] Armor " + (ArmorSwitch.hidden() ? "hidden" : "shown"), X, 259, 1, 1, true, this.over ? -1 : ArmorSwitch.hidden() ? 0xFF8A90A0 : Holo.bright(this.color, 0.35F));
         this.describe(graphics, entry, age);
         graphics.pose().popMatrix();
     }
@@ -126,7 +131,9 @@ abstract class Wheel extends Screen {
         state.yRot = 0;
         state.xRot = 0;
         state.walkAnimationSpeed = 0;
-        this.dress(state, this.chosen, age);
+        if (!ArmorSwitch.hidden()) {
+            this.dress(state, this.chosen, age);
+        }
         float x = (left + X) * zoom, y = (top + Y) * zoom, half = 98 * zoom;
         graphics.entity(state, 58 * zoom, new Vector3f(0, 0.98F, 0), new Quaternionf().rotateZ(Mth.PI).rotateX(-0.12F), null,
                 (int) (x - half), (int) (y - half), (int) (x + half), (int) (y + half));
@@ -175,6 +182,12 @@ abstract class Wheel extends Screen {
         }
     }
 
+    private boolean flip() {
+        ArmorSwitch.flip();
+        this.minecraft.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1));
+        return true;
+    }
+
     private float angle(int index) {
         return Mth.TWO_PI * index / this.size();
     }
@@ -193,12 +206,20 @@ abstract class Wheel extends Screen {
             this.onClose();
             return true;
         }
+        if (event.isSelection()) {
+            return this.flip();
+        }
         int step = event.isRight() || event.isDown() ? 1 : event.isLeft() || event.isUp() ? -1 : 0;
         if (step != 0) {
             this.choose(Math.floorMod(this.chosen + step, this.size()), this.last);
             return true;
         }
         return super.keyPressed(event);
+    }
+
+    @Override
+    public boolean mouseClicked(MouseButtonEvent event, boolean twice) {
+        return this.over ? this.flip() : super.mouseClicked(event, twice);
     }
 
     @Override

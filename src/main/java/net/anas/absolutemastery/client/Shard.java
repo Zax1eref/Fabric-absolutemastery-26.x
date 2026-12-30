@@ -19,6 +19,8 @@ final class Shard extends ModelPart.Cube {
     /** Shared by all shards of a model. */
     static final class Flow {
         float time;
+        /** Leans up into the light: the side of an item that a player sees is the dark one. */
+        boolean lit;
     }
 
     private record Side(Vector3f[] corners, Vector3f normal, Panel panel) {
@@ -71,6 +73,9 @@ final class Shard extends ModelPart.Cube {
             float u = side.panel.ordinal() % 4 / 4F;
             float v = side.panel.ordinal() / 4 / 4F;
             pose.transformNormal(side.normal, normal);
+            if (this.flow.lit) {
+                normal.mul(0.5F).add(0, 1, 0).normalize();
+            }
             for (int i = 0; i < 4; i++) {
                 Vector3f corner = side.corners[i];
                 pose.pose().transformPosition(corner.x / 16, corner.y / 16, corner.z / 16, at);

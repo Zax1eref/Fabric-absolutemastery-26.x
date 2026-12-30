@@ -17,10 +17,10 @@ import java.util.WeakHashMap;
 
 /** A player of whom only the gear can be seen. */
 public final class GearModel extends PlayerModel {
-    /** How much of the gear of every skill has formed on screen, from 0 to 3, or nothing for a player without any. */
+    /** How much of the gear of every skill has formed on screen, from 0 to 3, and behind that how far every skill is learned, from 0 to 1. Nothing for a player without any gear. */
     public static final RenderStateDataKey<float[]> RANKS = RenderStateDataKey.create(() -> "absolute-mastery:ranks");
 
-    /** The same, and behind it the time at which that was true. */
+    /** The same, and at the end the time at which that was true. */
     private static final Map<Player, float[]> SEEN = new WeakHashMap<>();
     /** Ranks per tick. */
     private static final float SPEED = 0.08F;
@@ -37,16 +37,17 @@ public final class GearModel extends PlayerModel {
     /** Lets everything form and vanish towards what the server says. */
     public static float[] ranks(Player player, float partialTicks) {
         Skill[] skills = Skill.values();
-        float[] seen = SEEN.computeIfAbsent(player, p -> new float[skills.length + 1]);
+        float[] seen = SEEN.computeIfAbsent(player, p -> new float[skills.length * 2 + 1]);
         float now = player.tickCount + partialTicks;
-        float step = SPEED * Mth.clamp(now - seen[skills.length], 0, 20);
-        seen[skills.length] = now;
+        float step = SPEED * Mth.clamp(now - seen[skills.length * 2], 0, 20);
+        seen[skills.length * 2] = now;
         boolean any = false;
         for (int i = 0; i < skills.length; i++) {
             seen[i] = Mth.approach(seen[i], AbsoluteMastery.shown(player, skills[i]), step);
+            seen[skills.length + i] = AbsoluteMastery.practice(player, skills[i]) / Skill.MAX_LEVEL;
             any |= seen[i] > 0;
         }
-        return any ? seen.clone() : null;
+        return any && !ArmorSwitch.hidden() ? seen.clone() : null;
     }
 
     @Override
@@ -67,7 +68,8 @@ public final class GearModel extends PlayerModel {
             if (part.visible) {
                 move(piece, part, time);
                 float missing = (1 - formed) * (1 - formed);
-                part.offsetPos(new Vector3f(piece.away()).mul(16 * missing));
+                // comes flying at first, and later out of the equipment that it has become one with
+                part.offsetPos(new Vector3f(piece.away()).mul(missing * Mth.lerp(ranks[ranks.length / 2 + piece.skill().ordinal()], 16, -8)));
                 float size = Math.min(1, formed * 2);
                 part.xScale *= size;
                 part.yScale *= size;
@@ -76,7 +78,7 @@ public final class GearModel extends PlayerModel {
         }
     }
 
-    private static void move(Piece piece, ModelPart part, float time) {
+    static void move(Piece piece, ModelPart part, float time) {
         float phase = piece.phase();
         switch (piece.motion()) {
             case SWAY -> {
@@ -102,7 +104,7 @@ public final class GearModel extends PlayerModel {
                 part.xScale = part.zScale = Mth.sin(way * Mth.PI);
                 part.offsetPos(new Vector3f(piece.away()).mul(5 * way));
             }
-            case STILL -> {
+            case STILL, STRING, ARROW -> {
             }
         }
     }

@@ -9,10 +9,13 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.zombie.Zombie;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -23,7 +26,9 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 import static net.anas.absolutemastery.Skill.*;
 
@@ -37,6 +42,59 @@ public class AbsoluteMasteryTest {
     }
 
     /** What the game counts anyway is practice, and it turns into attributes. */
+    /** What the gear grows together with. */
+    @GameTest
+    public void everyToolHasItsSkill(GameTestHelper helper) {
+        Map<Item, List<Skill>> tools = Map.of(Items.DIAMOND_SWORD, List.of(BLADES), Items.IRON_AXE, List.of(HEAVY, WOODCUTTING), Items.TRIDENT, List.of(POLEARMS), Items.CROSSBOW, List.of(ARCHERY),
+                Items.SHIELD, List.of(BLOCKING), Items.GOLDEN_HOE, List.of(FARMING), Items.FISHING_ROD, List.of(FISHING), Items.STONE, List.of(BUILDING), Items.AIR, List.of(UNARMED), Items.APPLE, List.of());
+        tools.forEach((item, skills) -> equal(helper, Arrays.stream(Skill.values()).filter(skill -> skill.tool.test(new ItemStack(item))).toList(), skills));
+        helper.succeed();
+    }
+
+    /** What is fused completely does not wear out, and its bow needs no arrows. */
+    @GameTest(maxTicks = 60)
+    public void fusedThingsLast(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        ItemStack axe = new ItemStack(Items.IRON_AXE), bow = new ItemStack(Items.BOW), chest = new ItemStack(Items.IRON_CHESTPLATE), pickaxe = new ItemStack(Items.IRON_PICKAXE);
+        List<ItemStack> all = List.of(axe, bow, chest, pickaxe);
+        player.setItemSlot(EquipmentSlot.CHEST, chest);
+        set(player, WOODCUTTING, 99);
+        set(player, ARCHERY, 99);
+        worn(helper, player, all, 1, 1, 1, 1);
+        helper.assertTrue(player.getProjectile(bow).isEmpty(), Component.literal("an arrow out of nothing"));
+        set(player, WOODCUTTING, 100);
+        set(player, ARCHERY, 100);
+        worn(helper, player, all, 0, 0, 1, 1); // the gear is not out yet
+        player.setItemInHand(InteractionHand.MAIN_HAND, bow);
+        shoot(helper, player, bow);
+        player.getInventory().setItem(9, new ItemStack(Items.ARROW, 1));
+        shoot(helper, player, bow);
+        equal(helper, player.getInventory().getItem(9).getCount(), 1);
+        equal(helper, bow.getDamageValue(), 0);
+        helper.runAfterDelay(12, () -> {
+            worn(helper, player, all, 0, 0, 0, 1);
+            done(helper, player);
+        });
+    }
+
+    private static void shoot(GameTestHelper helper, ServerPlayer player, ItemStack bow) {
+        equal(helper, bow.use(player.level(), player, InteractionHand.MAIN_HAND), InteractionResult.CONSUME);
+        bow.releaseUsing(player.level(), player, bow.getUseDuration(player) - 20);
+        player.stopUsingItem();
+        List<Arrow> arrows = player.level().getEntitiesOfClass(Arrow.class, player.getBoundingBox().inflate(3));
+        equal(helper, arrows.size(), 1);
+        equal(helper, arrows.getFirst().pickup, AbstractArrow.Pickup.CREATIVE_ONLY);
+        arrows.getFirst().discard();
+    }
+
+    private static void worn(GameTestHelper helper, ServerPlayer player, List<ItemStack> items, Integer... expected) {
+        equal(helper, items.stream().map(item -> {
+            item.setDamageValue(0);
+            item.hurtAndBreak(1, player.level(), player, broken -> { });
+            return item.getDamageValue();
+        }).toList(), List.of(expected));
+    }
+
     @GameTest(maxTicks = 300)
     public void everythingCounts(GameTestHelper helper) {
         ServerPlayer player = player(helper);

@@ -12,7 +12,28 @@ It belongs to The Absolute Defending: there your body adapts to what hurts you, 
 
 While you use a skill, gear of light, porcelain and gold forms on your body, and it grows with the skill in three steps. It goes a few seconds after you stop. Everybody can see it.
 
+The better you know a skill, the more its gear becomes one with your equipment. Porcelain, gold and lines of light grow over the tool in your hand, from the grip to the tip, and over the armor you wear, from the edges inwards. At 100% nothing is left of the old surface: a tool stays like that whenever you hold it, and the armor whenever the gear is there. It works with the items and armor of other mods and resource packs too. Until then, shields with a banner on them keep their picture and only get the gold and the light, and so do blocks.
+
+At 100% the thing in your hand also takes a new shape, made of the gear of its skill:
+
+| Skill | Becomes |
+|---|---|
+| Blades | A phantom blade with two small ones flying along |
+| Heavy weapons | A greataxe, or a war hammer from a mace |
+| Polearms | A spear or a trident with a head of light |
+| Archery | A bow or a crossbow with a string and arrows of light |
+| Blocking | A tall shield with a taller one of light behind it |
+| Mining | A pickaxe of the crystals it breaks |
+| Woodcutting | A circular saw |
+| Digging | The bucket of a digger |
+| Farming | A scythe |
+| Fishing | A rod with a big hook and fish of light around it |
+
+An axe takes the shape of the skill you used it for last. **What is fused completely never wears out,** and a mastered archer **never runs out of arrows:** bows and crossbows shoot without any in the inventory and use up none. Worn armor does not wear out while the gear is on it.
+
 Press **K** to see all skills in a circle around you. Hold the mouse over one, or use the arrow keys, to put on its gear and to read what it does now and what it will do. A banner opens when you learn a technique or master a skill.
+
+Is the gear in your way? Press **Space** in that screen, or click on "Armor shown" below your character, and you no longer see any gear, neither yours nor that of others. It keeps working, the new shapes in your hand stay, and other players still see it. The game remembers your choice.
 
 ## The skills
 

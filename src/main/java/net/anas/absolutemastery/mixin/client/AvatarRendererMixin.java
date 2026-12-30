@@ -1,6 +1,7 @@
 package net.anas.absolutemastery.mixin.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.anas.absolutemastery.client.Fusion;
 import net.anas.absolutemastery.client.GearLayer;
 import net.anas.absolutemastery.client.GearModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -19,7 +20,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class AvatarRendererMixin {
     @Inject(method = "extractRenderState(Lnet/minecraft/world/entity/Avatar;Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;F)V", at = @At("TAIL"))
     private void absolutemastery$ranks(Avatar avatar, AvatarRenderState state, float partialTicks, CallbackInfo info) {
-        state.setData(GearModel.RANKS, avatar instanceof Player player ? GearModel.ranks(player, partialTicks) : null);
+        float[] ranks = avatar instanceof Player player ? GearModel.ranks(player, partialTicks) : null;
+        state.setData(GearModel.RANKS, ranks);
+        state.setData(Fusion.KEY, avatar instanceof Player player ? Fusion.worn(player, ranks) : null);
     }
 
     @Inject(method = "renderHand", at = @At("TAIL"))
