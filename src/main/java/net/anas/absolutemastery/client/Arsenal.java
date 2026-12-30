@@ -11,6 +11,7 @@ import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.util.Mth;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -33,17 +34,19 @@ final class Arsenal {
     /**
      * A piece in the finished model.
      *
+     * @param rank from which rank of the skill on it is there, or which piece of armor it grows out of, from the head down
      * @param away  the direction from which it flies in
      * @param links the parts that it bends at, the first one being the piece itself
      */
-    record Piece(Skill skill, int rank, Motion motion, Vector3f away, float phase, List<ModelPart> links) {
+    record Piece(@Nullable Skill skill, int rank, Motion motion, Vector3f away, float phase, List<ModelPart> links) {
     }
 
     private final Flow flow;
     private final boolean glow;
     private final Map<String, Map<String, ModelPart>> bones = new HashMap<>();
     private final List<Piece> pieces = new ArrayList<>();
-    private Skill skill;
+    /** Null while the pieces of armor are made, which shine in the color of whatever skill they are one with. */
+    private @Nullable Skill skill;
     private int rank;
 
     private Arsenal(Flow flow, boolean glow) {
@@ -51,8 +54,11 @@ final class Arsenal {
         this.glow = glow;
     }
 
-    /** @param glow whether this is the light of the gear or what is solid */
-    static GearModel bake(boolean slim, boolean glow) {
+    /**
+     * @param armor of which material, or null for the gear of the skills
+     * @param glow  whether this is the light of the gear or what is solid
+     */
+    static GearModel bake(boolean slim, @Nullable Material armor, boolean glow) {
         ModelPart player = LayerDefinition.create(PlayerModel.createMesh(CubeDeformation.NONE, slim), 64, 64).bakeRoot();
         Flow flow = new Flow();
         Arsenal arsenal = new Arsenal(flow, glow);
@@ -65,8 +71,12 @@ final class Arsenal {
             part.setInitialPose(player.getChild(bone).getInitialPose());
             bones.put(bone, part);
         });
-        arsenal.build();
-        return new GearModel(new ModelPart(List.of(), bones), slim, arsenal.pieces, flow);
+        if (armor == null) {
+            arsenal.build();
+        } else {
+            arsenal.build(armor);
+        }
+        return new GearModel(new ModelPart(List.of(), bones), slim, armor, arsenal.pieces, flow);
     }
 
     private void build() {
@@ -273,13 +283,14 @@ final class Arsenal {
     // ---------------------------------------------------------------- what the things in the hand turn into
 
     /** Held at zero, with the tip at -y and the edge at +x. */
-    static Relic.Model relic(Skill skill, Relic.Shape shape, boolean glow) {
+    static Relic.Model relic(Skill skill, Relic.Shape shape, Material material, boolean glow) {
         Arsenal arsenal = new Arsenal(new Flow(), glow);
         Map<String, ModelPart> parts = new HashMap<>();
         arsenal.bones.put("item", parts);
         arsenal.flow.lit = true;
         arsenal.at(skill, 3);
         arsenal.build(shape);
+        arsenal.adorn(shape, material);
         return new Relic.Model(new ModelPart(List.of(), parts), arsenal.pieces, arsenal.flow);
     }
 
@@ -397,6 +408,270 @@ final class Arsenal {
                 this.curve("item", BLADE, STILL, pose(0, -10, 0, -14, 90, -90), 0.8F, 9, 1.8F, 6, 30);
                 this.fish("item", 2, 4.6F, -9, 0);
             }
+        }
+    }
+
+    /** What grows on it where the head sits on the haft, which makes a wooden one another thing than a golden one. */
+    private void adorn(Relic.Shape shape, Material material) {
+        float y = switch (shape) {
+            case SWORD -> -2;
+            case GREATAXE, HAMMER -> -8.6F;
+            case SAW, SHOVEL -> -7;
+            case SPEAR -> -12.4F;
+            case TRIDENT -> 4;
+            case BOW, CROSSBOW -> 0;
+            case SHIELD -> 6;
+            case PICKAXE -> -9.6F;
+            case SCYTHE -> -11.6F;
+            case ROD -> -6.5F;
+        };
+        // the haft of a sword is hardly seen by who holds it, so its edges show it too
+        for (int i = 0; shape == Relic.Shape.SWORD && i < 3; i++) {
+            float at = -6 - 3.4F * i, size = 1 - 0.16F * i;
+            switch (material) {
+                case WOOD -> this.sides(LEAF, SWAY, 1.1F, at, 48, 1.8F * size, 3.2F * size, 0.5F, 0.1F, 0.1F);
+                case STONE -> this.sides(CORE, STILL, 0.7F, at + 0.4F * i, 72 - 20 * i, 2.6F * size, 1.7F * size, 1.8F, 1.6F, 1.2F);
+                case COPPER -> this.one("item", PLATE, STILL, 0, at, 0, 0, 0, 14 - 28 * (i % 2), 4.2F * size, 0.8F, 2, 4.2F * size, 2, 0);
+                case IRON -> this.sides(BLADE, STILL, 1, at, 64, 2.4F * size, 2.4F * size, 0.8F, 0.1F, 0.1F);
+                case GOLD -> this.sides(BLADE, STILL, 0.9F, at + 1.6F, 26, 1.2F * size, 4.6F * size, 0.6F, 0.1F, 0.1F);
+                case DIAMOND -> this.sides(CRYSTAL, STILL, 0.8F, at, 38 + 9 * i, 1.4F * size, 3.8F * size, 1.4F * size, 0.1F, 0.1F);
+                case NETHERITE -> this.sides(BLADE, STILL, 0.8F, at - 1, 124, 2.2F * size, 3.6F * size, 1, 0.1F, 0.1F);
+                default -> {
+                }
+            }
+        }
+        switch (material) {
+            case WOOD -> { // still alive
+                float out = shape == Relic.Shape.SHIELD ? 4.4F : 0.6F;
+                for (int i = 0; i < 3; i++) {
+                    int side = i % 2 == 0 ? 1 : -1;
+                    this.one("item", LEAF, SWAY, out * side, y + 1.6F + 2.1F * i, 0, 0, 0, 58 * side, 2.4F, 4.6F - 0.5F * i, 0.6F, 0.1F, 0.1F, 0);
+                }
+                this.sides(PLATE, STILL, out, y, 62, 1.1F, 4.6F, 1.1F, 0.4F, 0.4F);
+                this.sides(LEAF, SWAY, out + 3.4F, y - 1.8F, 24, 2.6F, 4.4F, 0.6F, 0.1F, 0.1F);
+                this.sides(LEAF, SWAY, out + 2.6F, y - 1.2F, 96, 2, 3.4F, 0.6F, 0.1F, 0.1F);
+            }
+            case STONE -> { // rocks that hold together by themselves
+                for (int i = 0; i < 5; i++) {
+                    this.one("item", CORE, STILL, 1.5F * Mth.sin(i * 2.4F), y + 1.2F * Mth.cos(i * 2.4F), 0.9F * Mth.sin(i * 1.3F), 37 * i, 53 * i, 71 * i, 2.8F, 2.6F, 2.8F, 1.7F, 1.7F, 0);
+                }
+                for (int i = 0; i < 4; i++) {
+                    this.one("item", PLATE, ORBIT, 4.6F, y - 1.6F + 1.3F * i, i / 4F, 30 * i, 0, 40, 1.5F, 1.5F, 1.5F, 1, 1, 0);
+                }
+            }
+            case COPPER -> { // a coil and its poles
+                for (int i = 0; i < 5; i++) {
+                    this.one("item", PLATE, STILL, 0, y + 0.8F + 1.2F * i, 0, 0, 45 * i, 0, 3.2F - 0.2F * i, 0.6F, 3.2F - 0.2F * i, 3.2F - 0.2F * i, 3.2F - 0.2F * i, 0);
+                }
+                this.sides(PLATE, STILL, 1, y + 0.4F, 58, 0.9F, 3.6F, 0.9F, 0.8F, 0.8F);
+                this.sides(CORE, STILL, 4.2F, y - 0.8F, 0, 1.8F, 1.8F, 1.8F, 1.6F, 1.6F);
+                this.sides(LIGHT, FLICKER, 4.2F, y - 2.6F, 0, 0.6F, 2.4F, 0.6F, 0.1F, 0.1F);
+            }
+            case IRON -> { // a collar with spikes
+                this.one("item", PLATE, STILL, 0, y + 1.4F, 0, 0, 0, 0, 3.4F, 1.8F, 3, 2.6F, 2.4F, 0);
+                this.sides(BLADE, STILL, 1.2F, y + 0.6F, 66, 1.8F, 4.4F, 1.4F, 0.1F, 0.1F);
+                this.sides(BLADE, STILL, 1, y + 1.4F, 118, 1.3F, 3, 1.1F, 0.1F, 0.1F);
+            }
+            case GOLD -> { // a sun
+                for (int i = 0; i < 12; i++) {
+                    float angle = Mth.TWO_PI * i / 12;
+                    this.one("item", BLADE, STILL, 1.4F * Mth.sin(angle), y - 1.4F * Mth.cos(angle), 0, 0, 0, 30 * i, 1, i % 2 == 0 ? 4 : 2.6F, 0.6F, 0.1F, 0.1F, 0);
+                }
+                for (int side = -1; side <= 1; side += 2) {
+                    this.one("item", CRYSTAL, STILL, 0, y, 0.8F * side, 90 * side, 45, 0, 1.6F, 0.8F, 1.6F, 0.7F, 0.7F, 0);
+                    this.one("item", RING, STILL, 0, y, 0.3F * side, 90 * side, 0, 0, 7.4F, 0.2F, 7.4F, 7.4F, 7.4F, 0);
+                }
+            }
+            case DIAMOND -> { // crystals
+                for (int i = 0; i < 3; i++) {
+                    this.sides(CRYSTAL, STILL, 0.5F, y + 0.7F * i, 48 + 34 * i, 1.7F - 0.2F * i, 5 - 1.1F * i, 1.7F - 0.2F * i, 0.1F, 0.1F);
+                }
+                for (int side = -1; side <= 1; side += 2) {
+                    this.kite("item", CRYSTAL, HOVER, 5 * side, y - 1, 0, 0, 45, 0, 1.3F, 1.8F, 1.8F);
+                }
+            }
+            case NETHERITE -> { // horns and embers
+                this.curve("item", BLADE, STILL, pose(0.6F, y, 0, 0, 90, 104), 2.2F, 8.4F, 2.2F, 5, 21);
+                this.curve("item", BLADE, STILL, pose(-0.6F, y, 0, 0, 90, -104), 2.2F, 8.4F, 2.2F, 5, -21);
+                for (int i = 0; i < 3; i++) {
+                    this.one("item", CRYSTAL, STILL, i % 2 == 0 ? 0.5F : -0.5F, y + 2 + 1.7F * i, 0, 0, 45, i % 2 == 0 ? 64 : -64, 1, 2.4F, 1, 0.1F, 0.1F, 0);
+                }
+                this.sides(ENERGY, FLICKER, 1.4F, y - 0.6F, 34, 1.6F, 4, 1.6F, 0.1F, 0.1F);
+            }
+            case SEA -> { // fins and corals
+                this.sides(ENERGY, SWAY, 0.6F, y + 1.6F, 74, 3.4F, 5, 0.4F, 0.2F, 0.1F);
+                this.sides(CRYSTAL, STILL, 0.5F, y, 44, 1, 3.4F, 1, 0.5F, 0.5F);
+                this.sides(CRYSTAL, STILL, 1.8F, y - 1.4F, 4, 0.7F, 2, 0.7F, 0.4F, 0.4F);
+            }
+            case LEATHER, CHAIN, PORCELAIN -> {
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- what armor grows
+
+    private void build(Material armor) {
+        switch (armor) {
+            case LEATHER -> { // of a hunter: feathers and fur
+                this.rank = 0;
+                for (int i = 0; i < 3; i++) {
+                    this.pair("head", LEAF, SWAY, -4.8F, -5.4F + 0.6F * i, 0.6F + 1.3F * i, -30 - 14 * i, 0, -16 - 10 * i, 2.2F, 9 - 1.6F * i, 0.5F, 0.4F, 0.1F, 0);
+                }
+                this.rank = 1;
+                this.ring("body", LEAF, STILL, 14, 5, 0.6F, 3.4F, 62, 2.6F, 3.6F, 0.8F, 0.2F, 0.2F);
+                for (int i = 0; i < 3; i++) {
+                    this.pair("arm", LEAF, STILL, -2.6F, -2.6F + 1.2F * i, -2 + 2 * i, 14 - 14 * i, 0, -112, 3, 5, 0.6F, 0.6F, 0.1F, 0);
+                }
+                this.rank = 2;
+                this.pair("leg", PLATE, STILL, -2.6F, 3.4F, 0, 0, 0, -90, 4, 1.8F, 4, 3.2F, 3.2F, 0);
+                this.pair("leg", LEAF, SWAY, -2.8F, 4.8F, 1.4F, 180, 0, 8, 2, 6, 0.5F, 0.4F, 0.1F, 0);
+                this.rank = 3;
+                this.ring("right_leg", LEAF, STILL, 10, 2.8F, 7, 2.8F, 58, 2.2F, 2.8F, 0.7F, 0.2F, 0.2F);
+                this.ring("left_leg", LEAF, STILL, 10, 2.8F, 7, 2.8F, 58, 2.2F, 2.8F, 0.7F, 0.2F, 0.2F);
+            }
+            case CHAIN -> { // of a jailer: chains
+                this.rank = 0;
+                for (int i = 0; i < 4; i++) {
+                    this.one("head", BLADE, STILL, 0, -8.6F, -3.4F + 2.4F * i, -14 - 16 * i, 0, 0, 0.9F, 5 - 0.5F * i, 2.4F, 0.2F, 0.4F, 0);
+                }
+                this.rank = 1;
+                for (int i = 0; i < 7; i++) {
+                    this.links("body", -4.6F + 1.5F * i, 0.6F + 1.6F * i, i);
+                    this.links("body", 4.6F - 1.5F * i, 0.6F + 1.6F * i, i + 1);
+                }
+                this.pair("arm", PLATE, STILL, -2, -2.4F, 0, 0, 0, -20, 7, 1.6F, 7, 5, 5, 0);
+                this.pair("arm", CORE, STILL, -2.6F, -3.6F, 0, 0, 0, -20, 2.4F, 1.4F, 2.4F, 1.4F, 1.4F, 0);
+                this.rank = 2;
+                for (int i = 0; i < 4; i++) {
+                    this.pair("leg", i % 2 == 0 ? PLATE : EDGE, SWAY, -3, 1 + 1.7F * i, 0, 180, 45 * (i % 2), 4, 1.5F, 1.9F, 1.5F, 1.5F, 1.5F, 0);
+                }
+                this.rank = 3;
+                this.pair("leg", BLADE, STILL, 0, 9.6F, 2.8F, -96, 0, 0, 1.2F, 4.6F, 2.2F, 0.1F, 0.2F, 0);
+            }
+            case COPPER -> { // of an engineer: coils, gears and a lightning rod
+                this.rank = 0;
+                this.pair("head", CORE, STILL, -2.2F, -5, -4.8F, 90, 0, 0, 3.6F, 1.5F, 3.6F, 2.8F, 2.8F, 0);
+                this.one("head", PLATE, STILL, 0, -8.8F, 0, 0, 0, 0, 1.4F, 5, 1.4F, 0.9F, 0.9F, 0);
+                this.one("head", CORE, STILL, 0, -13.6F, 0, 0, 45, 0, 2.4F, 2.2F, 2.4F, 2.2F, 2.2F, 0);
+                this.one("head", LIGHT, FLICKER, 0, -15.8F, 0, 0, 0, 0, 0.7F, 3, 0.7F, 0.1F, 0.1F, 0);
+                this.rank = 1;
+                for (int i = 0; i < 4; i++) {
+                    this.pair("arm", PLATE, STILL, -1.4F, -3 - 1.2F * i, 0, 0, 45 * i, 0, 5.4F - 0.9F * i, 0.7F, 5.4F - 0.9F * i, 5.4F - 0.9F * i, 5.4F - 0.9F * i, 0);
+                }
+                this.pair("arm", CORE, STILL, -1.4F, -7.2F, 0, 0, 0, 0, 1.8F, 1.8F, 1.8F, 1.6F, 1.6F, 0);
+                this.pair("body", VENT, STILL, -2.3F, 9.6F, 4.6F, 0, 0, 0, 3, 7.6F, 3, 2.8F, 2.8F, 0);
+                this.pair("body", ENERGY, FLICKER, -2.3F, 2, 4.6F, 0, 0, 0, 2, 5, 2, 0.1F, 0.1F, 0);
+                this.rank = 2;
+                this.saw("right_leg", pose(-2.8F, 3.4F, 0, 0, 0, -90), 2.4F, 8);
+                this.saw("left_leg", pose(2.8F, 3.4F, 0, 0, 0, 90), 2.4F, 8);
+                this.rank = 3;
+                for (int i = 0; i < 3; i++) {
+                    this.pair("leg", PLATE, STILL, 0, 8 + 1.4F * i, 0, 0, 0, 0, 7.4F - 0.4F * i, 0.7F, 7.4F - 0.4F * i, 7.4F - 0.4F * i, 7.4F - 0.4F * i, 0);
+                }
+            }
+            case IRON -> { // of a knight: large plates and spikes
+                this.rank = 0;
+                this.one("head", BLADE, STILL, 0, -8.6F, -4.4F, -56, 0, 0, 1.4F, 12, 4.4F, 0.3F, 1, 0);
+                this.pair("head", PLATE, STILL, -4.8F, -1.4F, -2.4F, 14, 0, -6, 0.9F, 6.4F, 4.4F, 0.7F, 2, 0);
+                this.pair("head", BLADE, STILL, -5, -6.4F, 0, -30, 0, -34, 1.4F, 5, 2, 0.1F, 0.1F, 0);
+                this.rank = 1;
+                this.pair("arm", PLATE, STILL, -1.6F, -2.6F, 0, 0, 0, -22, 7.6F, 2.4F, 7.8F, 5, 5.6F, 0);
+                this.pair("arm", PLATE, STILL, -3.2F, -0.8F, 0, 0, 0, -66, 5.4F, 1.8F, 7.2F, 3.4F, 5, 0);
+                this.pair("arm", BLADE, STILL, -2.8F, -4.4F, 0, 0, 0, -30, 2.4F, 5.4F, 2.4F, 0.1F, 0.1F, 0);
+                this.one("body", PLATE, STILL, 0, 4.4F, -2.8F, 90, 45, 0, 4, 1.4F, 4, 2.2F, 2.2F, 0);
+                this.rank = 2;
+                this.pair("leg", PLATE, STILL, -2.8F, 0.2F, 0, 180, 0, 10, 1.2F, 6.6F, 5.4F, 1, 3.6F, 0);
+                this.pair("leg", BLADE, STILL, 0, 6, -2.4F, 62, 0, 0, 2.4F, 4, 1.8F, 0.1F, 0.1F, 0);
+                this.rank = 3;
+                this.pair("leg", BLADE, STILL, 0, 12, -2.6F, 86, 0, 0, 5, 4, 2.4F, 0.8F, 0.4F, 0);
+                this.pair("leg", PLATE, STILL, 0, 8.4F, -2.8F, 24, 0, 0, 4.4F, 3.4F, 1.2F, 3, 0.8F, 0);
+            }
+            case GOLD -> { // of a king: a crown and a sun behind the back
+                this.rank = 0;
+                for (int i = 0; i < 2; i++) {
+                    this.ring("head", i == 0 ? BLADE : CRYSTAL, STILL, i == 0 ? 8 : 4, 4.4F, -8.4F, 4.4F, i == 0 ? 12 : 4, i == 0 ? 2 : 1.4F, i == 0 ? 3.6F : 6, i == 0 ? 0.8F : 1.4F, 0.1F, 0.1F);
+                }
+                this.one("head", RING, HOVER, 0, -15.6F, 0, 0, 0, 0, 9, 0.2F, 9, 9, 9, 0);
+                this.rank = 1;
+                for (int i = 0; i < 16; i++) {
+                    float angle = Mth.TWO_PI * i / 16;
+                    this.one("body", BLADE, STILL, 4.4F * Mth.sin(angle), 3 - 4.4F * Mth.cos(angle), 4.4F, 0, 0, 22.5F * i, 1.7F, i % 2 == 0 ? 9 : 5.4F, 0.7F, 0.1F, 0.1F, 0);
+                }
+                this.one("body", CORE, STILL, 0, 3, 3, -90, 0, 0, 5.4F, 1.6F, 5.4F, 4, 4, 0);
+                this.one("body", RING, STILL, 0, 3, 5, -90, 0, 0, 20, 0.2F, 20, 20, 20, 0);
+                this.pair("arm", PLATE, STILL, -1.8F, -2.6F, 0, 0, 0, -24, 7, 1.8F, 7, 5, 5, 0);
+                this.pair("arm", CRYSTAL, STILL, -2.4F, -4.2F, 0, 0, 45, -24, 2, 1.8F, 2, 0.6F, 0.6F, 0);
+                this.rank = 2;
+                this.one("body", PLATE, STILL, 0, 11, -3, 176, 0, 0, 4.4F, 8.6F, 0.7F, 3, 0.6F, 0);
+                this.one("body", PLATE, STILL, 0, 11, 3, -176, 0, 0, 5, 9.4F, 0.7F, 3.4F, 0.6F, 0);
+                this.rank = 3;
+                for (int i = 0; i < 3; i++) {
+                    this.pair("leg", BLADE, SWAY, -2.8F, 10 - 1.2F * i, 1, -64 + 20 * i, 0, -24, 0.7F, 6.4F - i, 2.2F, 0.1F, 0.6F, 0);
+                }
+            }
+            case DIAMOND -> { // crystals
+                this.rank = 0;
+                for (int i = -2; i <= 2; i++) {
+                    this.one("head", CRYSTAL, STILL, 1.9F * i, -8.2F, -3.8F + 0.4F * Math.abs(i), -8, 45, 11 * i, 2, 7 - 1.6F * Math.abs(i), 2, 0.1F, 0.1F, 0);
+                }
+                this.rank = 1;
+                for (int i = 0; i < 3; i++) {
+                    this.pair("arm", CRYSTAL, STILL, -0.6F - 1.2F * i, -2.6F + 0.7F * i, 1.4F * (i % 2), -10 * i, 45, -12 - 28 * i, 2.8F - 0.4F * i, 8 - 1.8F * i, 2.8F - 0.4F * i, 0.1F, 0.1F, 0);
+                    this.pair("body", CRYSTAL, STILL, -1.4F - 0.8F * i, 2.4F + 2.6F * i, 2.6F, -46, 45, -14 - 20 * i, 2.4F - 0.3F * i, 9 - 1.8F * i, 2.4F - 0.3F * i, 0.1F, 0.1F, 0);
+                }
+                this.kite("body", CRYSTAL, STILL, 0, 4.6F, -3.2F, 0, 0, 0, 2.6F, 2.6F, 3.6F);
+                this.rank = 2;
+                for (int i = 0; i < 2; i++) {
+                    this.pair("leg", CRYSTAL, STILL, -2.6F, 1.4F + 2 * i, 0, 0, 45, -128 - 14 * i, 2 - 0.3F * i, 5.4F - i, 2 - 0.3F * i, 0.1F, 0.1F, 0);
+                }
+                this.rank = 3;
+                this.pair("leg", CRYSTAL, STILL, -2.6F, 10.6F, 0, 0, 45, -52, 1.8F, 5, 1.8F, 0.1F, 0.1F, 0);
+                this.pair("leg", CRYSTAL, STILL, 0, 11, -2.8F, 58, 45, 0, 1.8F, 4, 1.8F, 0.1F, 0.1F, 0);
+            }
+            case NETHERITE -> { // of a demon: horns, spines and embers
+                this.rank = 0;
+                this.bent("head", BLADE, STILL, -4.2F, -6.4F, -1, 0, 90, -88, 3.4F, 15, 3.4F, 6, -19);
+                this.bent("head", CRYSTAL, STILL, -3, -8.2F, -3.6F, 0, 90, -30, 1.7F, 5.4F, 1.7F, 4, -9);
+                this.rank = 1;
+                this.pair("arm", PLATE, STILL, -1.8F, -2.6F, 0, 0, 0, -26, 7.4F, 2.2F, 7.6F, 4.6F, 5, 0);
+                this.bent("arm", BLADE, STILL, -3.4F, -3.4F, 0, 0, 90, -64, 3.2F, 11, 3.2F, 5, -14);
+                this.pair("arm", ENERGY, FLICKER, -2, -4.4F, 0, 0, 0, -10, 3, 7, 3, 0.1F, 0.1F, 0);
+                for (int i = 0; i < 4; i++) {
+                    this.one("body", i % 2 == 0 ? BLADE : CRYSTAL, STILL, 0, 1.4F + 2.7F * i, 2.6F, -56 - 10 * i, 0, 0, 1.6F, 8 - 1.3F * i, 3, 0.1F, 0.2F, 0);
+                }
+                this.rank = 2;
+                this.pair("leg", BLADE, STILL, -2.8F, 0.4F, 0, 180, 0, 16, 1.3F, 8.4F, 4.8F, 0.2F, 0.5F, 0);
+                this.pair("leg", CRYSTAL, STILL, 0, 5.6F, -2.4F, 66, 45, 0, 1.7F, 3.8F, 1.7F, 0.1F, 0.1F, 0);
+                this.rank = 3;
+                for (int i = -1; i <= 1; i++) {
+                    this.pair("leg", BLADE, STILL, 1.7F * i, 12, -2.6F, 92, 0, 10 * i, 1.5F, 4.4F, 1.3F, 0.1F, 0.1F, 0);
+                }
+            }
+            case SEA -> { // the shell of a turtle, and corals
+                this.rank = 0;
+                this.one("head", PLATE, STILL, 0, -8.4F, 0.4F, 0, 0, 0, 10.6F, 3.4F, 11, 6, 6.4F, 0);
+                this.one("head", PLATE, STILL, 0, -11.6F, 0.4F, 0, 0, 0, 5, 1.2F, 5.4F, 3, 3.4F, 0);
+                this.pair("head", ENERGY, SWAY, -4.8F, -4.4F, 0.6F, -40, 0, -50, 0.5F, 7, 4.6F, 0.1F, 0.6F, 2);
+                this.pair("head", CRYSTAL, STILL, -3.4F, -10.4F, -1.6F, 0, 0, -22, 1, 4, 1, 0.5F, 0.5F, 0);
+                this.pair("head", CRYSTAL, STILL, -4.2F, -12.4F, -1.6F, 0, 0, 24, 0.8F, 2.4F, 0.8F, 0.4F, 0.4F, 0);
+            }
+            case WOOD, STONE, PORCELAIN -> {
+            }
+        }
+    }
+
+    /** In a circle around the bone, leaning outwards. */
+    private void ring(String bone, Panel panel, Motion motion, int count, float x, float y, float z, float lean, float w, float h, float d, float topW, float topD) {
+        for (int i = 0; i < count; i++) {
+            float angle = Mth.TWO_PI * i / count;
+            this.one(bone, panel, motion, x * Mth.sin(angle), y, z * Mth.cos(angle), -lean, 360F * i / count, 0, w, h, d, topW, topD, 0);
+        }
+    }
+
+    /** Of a chain, in front of the body and behind it. */
+    private void links(String bone, float x, float y, int turn) {
+        for (int side = -1; side <= 1; side += 2) {
+            this.one(bone, turn % 2 == 0 ? PLATE : EDGE, STILL, x, y, 3.1F * side, -90 * side, 45, 0, 1.6F, 0.7F, 1.6F, 1.3F, 1.3F, 0);
         }
     }
 
@@ -595,7 +870,7 @@ final class Arsenal {
     }
 
     private Shard shard(Panel panel, float from, float w, float h, float d, float topW, float topD, float lean) {
-        return new Shard(panel, this.flow, this.glow, this.skill.color, from, w, h, d, topW, topD, lean);
+        return new Shard(panel, this.flow, this.glow, this.skill == null ? -1 : this.skill.color, from, w, h, d, topW, topD, lean);
     }
 
     /** Puts a link in front of the others, which then hang on it in the given pose. */

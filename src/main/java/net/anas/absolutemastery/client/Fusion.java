@@ -41,12 +41,12 @@ import java.util.stream.Collectors;
 
 /**
  * How far the gear of a skill has grown together with something that a player holds or wears. What has grown together is made of
- * porcelain, gold and light, in the shape of the thing itself.
+ * a nobler kind of its own material and of light, in the shape of the thing itself.
  *
  * @param level from 0 to {@link Skill#MAX_LEVEL}, where nothing is left of the old surface
  * @param relic what the item has turned into at the highest level
  */
-public record Fusion(float level, Skill skill, @Nullable Relic relic) {
+public record Fusion(float level, Skill skill, Material material, @Nullable Relic relic) {
     /** Of a player: what is worn. Of an item: the item. */
     public static final RenderStateDataKey<Fusion> KEY = RenderStateDataKey.create(() -> "absolute-mastery:fusion");
 
@@ -54,11 +54,11 @@ public record Fusion(float level, Skill skill, @Nullable Relic relic) {
     private static final int STEPS = 20;
     /** After the thing itself, its trims, its patterns and its glint. */
     private static final int ORDER = 20;
-    private static final int[] PORCELAIN = {0xFF3A302C, 0xFF968678, 0xFFD6CCC0, 0xFFF0ECE4, 0xFFFFFFFF};
-    private static final int[] GOLD = {0xFF46260E, 0xFF965C18, 0xFFDEA230, 0xFFFFD668, 0xFFFFF6C8};
+    /** Where the colors of a material are in its texture, in squares of 32 pixels. */
+    private static final int SURFACE = 2, RIM = 3;
 
     /** A texture at one step. Items grow together from the hand on, everything else from its edges. */
-    private record Source(Identifier texture, boolean item, int step) {
+    private record Source(Identifier texture, Material material, boolean item, int step) {
     }
 
     private record Look(RenderType solid, RenderType light) {
@@ -77,7 +77,7 @@ public record Fusion(float level, Skill skill, @Nullable Relic relic) {
                 best = skill;
             }
         }
-        return best == null ? null : new Fusion(AbsoluteMastery.practice(player, best), best,
+        return best == null ? null : new Fusion(AbsoluteMastery.practice(player, best), best, Material.of(item),
                 AbsoluteMastery.mastered(player, best) ? Relic.of(best, player, item, Minecraft.getInstance().getDeltaTracker().getGameTimeDeltaPartialTick(false)) : null);
     }
 
@@ -87,10 +87,14 @@ public record Fusion(float level, Skill skill, @Nullable Relic relic) {
         for (Skill skill : Skill.values()) {
             float level = ranks == null ? 0 : AbsoluteMastery.practice(player, skill) * Math.min(1, ranks[skill.ordinal()]);
             if (level > (best == null ? 0 : best.level)) {
-                best = new Fusion(level, skill, null);
+                best = new Fusion(level, skill, Material.PORCELAIN, null);
             }
         }
         return best;
+    }
+
+    public Fusion with(ItemStack item) {
+        return new Fusion(this.level, this.skill, Material.of(item), this.relic);
     }
 
     // ---------------------------------------------------------------- drawing
@@ -178,7 +182,7 @@ public record Fusion(float level, Skill skill, @Nullable Relic relic) {
     // ---------------------------------------------------------------- the new surface
 
     private Optional<Look> look(Identifier texture, boolean item) {
-        return LOOKS.computeIfAbsent(new Source(texture, item, (int) (this.level * STEPS / Skill.MAX_LEVEL)), Fusion::make);
+        return LOOKS.computeIfAbsent(new Source(texture, this.material, item, (int) (this.level * STEPS / Skill.MAX_LEVEL)), Fusion::make);
     }
 
     /** The textures may be other ones after a reload. */
@@ -191,13 +195,13 @@ public record Fusion(float level, Skill skill, @Nullable Relic relic) {
     }
 
     private static Identifier name(Source source, String part) {
-        return AbsoluteMastery.id("fusion/" + part + "/" + source.item + "/" + source.step + "/" + source.texture.getNamespace() + "/" + source.texture.getPath());
+        return AbsoluteMastery.id("fusion/" + part + "/" + source.material.ordinal() + "/" + source.item + "/" + source.step + "/" + source.texture.getNamespace() + "/" + source.texture.getPath());
     }
 
     private static Optional<Look> make(Source source) {
-        try (InputStream file = Minecraft.getInstance().getResourceManager().open(source.texture); NativeImage image = NativeImage.read(file)) {
+        try (NativeImage image = read(source.texture); NativeImage colors = read(source.material.texture)) {
             boolean banner = source.texture.getPath().endsWith("/shield_base.png"); // a shield with a pattern on it, which has to stay
-            NativeImage[] made = paint(image, source.item, banner, source.step / (float) STEPS);
+            NativeImage[] made = paint(image, colors, source.item, banner, source.step / (float) STEPS);
             Identifier solid = name(source, "solid"), light = name(source, "light");
             Minecraft.getInstance().getTextureManager().register(solid, new DynamicTexture(solid::toString, made[0]));
             Minecraft.getInstance().getTextureManager().register(light, new DynamicTexture(light::toString, made[1]));
@@ -210,8 +214,14 @@ public record Fusion(float level, Skill skill, @Nullable Relic relic) {
         }
     }
 
+    private static NativeImage read(Identifier texture) throws IOException {
+        try (InputStream file = Minecraft.getInstance().getResourceManager().open(texture)) {
+            return NativeImage.read(file);
+        }
+    }
+
     /** What is solid and what is light. A plain surface only gets its rim and its lines, and stays what it is. */
-    private static NativeImage[] paint(NativeImage image, boolean item, boolean plain, float part) {
+    private static NativeImage[] paint(NativeImage image, NativeImage colors, boolean item, boolean plain, float part) {
         int w = image.getWidth(), h = item ? Math.min(w, image.getHeight()) : image.getHeight(); // the pictures of an animation lie below each other
         float darkest = 1, brightest = 0, left = Float.MAX_VALUE, right = Float.MAX_VALUE;
         boolean whole = true; // a block, by which one has to see what it builds
@@ -253,11 +263,11 @@ public record Fusion(float level, Skill skill, @Nullable Relic relic) {
             int old = image.getPixel(x, y);
             float bright = (brightness(old) - darkest) / Math.max(0.01F, brightest - darkest);
             if (edge < 0.5F || seam) {
-                solid.setPixel(px, py, ramp(GOLD, 0.35F + 0.55F * bright));
+                solid.setPixel(px, py, colors.getPixel(32 * RIM + (int) (31 * (0.35F + 0.55F * bright)), 80));
             } else if (!whole && !plain) { // a touch of the old color, so that one can still tell iron from diamond
                 float most = Math.max(1, Math.max(ARGB.red(old), Math.max(ARGB.green(old), ARGB.blue(old))));
                 int touch = ARGB.color((int) (255 * ARGB.red(old) / most), (int) (255 * ARGB.green(old) / most), (int) (255 * ARGB.blue(old) / most));
-                solid.setPixel(px, py, ARGB.multiply(ramp(PORCELAIN, 0.55F + 0.45F * bright), ARGB.srgbLerp(0.1F, -1, touch)));
+                solid.setPixel(px, py, ARGB.multiply(colors.getPixel(32 * SURFACE + (int) (31 * (0.55F + 0.45F * bright)), 80), ARGB.srgbLerp(0.1F, -1, touch)));
             }
             float line = Math.max(1 - Math.abs(edge - 0.875F) / 0.35F, 0.45F * (float) Math.exp(-Mth.square((edge - 0.875F) / 0.5F)));
             if (!item && !plain) { // large, but painted with highlights
@@ -280,10 +290,5 @@ public record Fusion(float level, Skill skill, @Nullable Relic relic) {
     private static float saturation(int color) {
         float most = Math.max(ARGB.red(color), Math.max(ARGB.green(color), ARGB.blue(color)));
         return most == 0 ? 0 : 1 - Math.min(ARGB.red(color), Math.min(ARGB.green(color), ARGB.blue(color))) / most;
-    }
-
-    private static int ramp(int[] colors, float at) {
-        float i = Mth.clamp(at, 0, 0.999F) * (colors.length - 1);
-        return ARGB.srgbLerp(Mth.frac(i), colors[(int) i], colors[(int) i + 1]);
     }
 }

@@ -24,7 +24,7 @@ abstract class EquipmentLayerRendererMixin {
     private <S> void absolutemastery$fuse(EquipmentClientInfo.LayerType type, ResourceKey<EquipmentAsset> asset, Model<? super S> model, S state, ItemStack item, PoseStack pose, SubmitNodeCollector collector,
                                           int light, Identifier playerTexture, int outline, int order, CallbackInfo info, @Local(name = "layerTexture") Identifier texture) {
         if (state instanceof AvatarRenderState player && player.getData(Fusion.KEY) instanceof Fusion fusion) {
-            fusion.submitModel(pose, collector, light, model, state, texture);
+            fusion.with(item).submitModel(pose, collector, light, model, state, texture);
         }
     }
 }

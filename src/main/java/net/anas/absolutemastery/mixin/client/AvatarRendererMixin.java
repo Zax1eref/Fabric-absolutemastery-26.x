@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.anas.absolutemastery.client.Fusion;
 import net.anas.absolutemastery.client.GearLayer;
 import net.anas.absolutemastery.client.GearModel;
+import net.anas.absolutemastery.client.Material;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -22,6 +23,7 @@ abstract class AvatarRendererMixin {
     private void absolutemastery$ranks(Avatar avatar, AvatarRenderState state, float partialTicks, CallbackInfo info) {
         float[] ranks = avatar instanceof Player player ? GearModel.ranks(player, partialTicks) : null;
         state.setData(GearModel.RANKS, ranks);
+        state.setData(Material.KEY, avatar instanceof Player player ? Material.of(player) : null);
         state.setData(Fusion.KEY, avatar instanceof Player player ? Fusion.worn(player, ranks) : null);
     }
 

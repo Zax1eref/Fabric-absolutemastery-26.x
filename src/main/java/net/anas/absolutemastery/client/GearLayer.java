@@ -1,7 +1,6 @@
 package net.anas.absolutemastery.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.anas.absolutemastery.AbsoluteMastery;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.client.model.player.PlayerModel;
@@ -11,20 +10,24 @@ import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.player.PlayerModelType;
 
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.stream.Stream;
+
 /** The gear of the skills that a player is using. */
 public final class GearLayer extends RenderLayer<AvatarRenderState, PlayerModel> {
-    static final RenderType GEAR = RenderTypes.entityCutout(AbsoluteMastery.id("textures/entity/gear.png"));
-    static final RenderType LIGHT = RenderTypes.eyes(AbsoluteMastery.id("textures/entity/gear_light.png"));
-
     /** What is solid and what is light. */
     private record Models(GearModel gear, GearModel light) {
         Models(boolean slim) {
-            this(Arsenal.bake(slim, false), Arsenal.bake(slim, true));
+            this(Arsenal.bake(slim, null, false), Arsenal.bake(slim, null, true));
+        }
+
+        /** What the armor of a material grows. */
+        Models(Material armor) {
+            this(Arsenal.bake(false, armor, false), Arsenal.bake(false, armor, true));
         }
     }
 
@@ -33,6 +36,7 @@ public final class GearLayer extends RenderLayer<AvatarRenderState, PlayerModel>
 
     private final Models wide = new Models(false);
     private final Models slim = new Models(true);
+    private final Map<Material, Models> armor = new EnumMap<>(Material.class);
 
     GearLayer(RenderLayerParent<AvatarRenderState, PlayerModel> renderer) {
         super(renderer);
@@ -43,9 +47,17 @@ public final class GearLayer extends RenderLayer<AvatarRenderState, PlayerModel>
         if (state.getData(GearModel.RANKS) == null || state.isInvisible) {
             return;
         }
-        Models models = state.skin.model() == PlayerModelType.SLIM ? this.slim : this.wide;
-        collector.order(1).submitModel(models.gear, state, pose, GEAR, light, LivingEntityRenderer.getOverlayCoords(state, 0), state.outlineColor);
-        collector.order(2).submitModel(models.light, state, pose, LIGHT, light, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        this.submit(pose, collector, light, state, state.skin.model() == PlayerModelType.SLIM ? this.slim : this.wide, state.getData(Material.KEY), -1);
+        Fusion fusion = state.getData(Fusion.KEY);
+        if (fusion != null && GearModel.fused(state.getData(GearModel.RANKS)) > 0) {
+            Stream.of(state.headEquipment, state.chestEquipment, state.legsEquipment, state.feetEquipment).map(Material::of).distinct()
+                    .forEach(material -> this.submit(pose, collector, light, state, this.armor.computeIfAbsent(material, Models::new), material, Holo.fade(fusion.skill().color, 1)));
+        }
+    }
+
+    private void submit(PoseStack pose, SubmitNodeCollector collector, int light, AvatarRenderState state, Models models, Material material, int color) {
+        collector.order(1).submitModel(models.gear, state, pose, material.solid, light, LivingEntityRenderer.getOverlayCoords(state, 0), state.outlineColor);
+        collector.order(2).submitModel(models.light, state, pose, material.light, light, OverlayTexture.NO_OVERLAY, color, null, state.outlineColor);
     }
 
     /** The arm of the player at the screen. */
@@ -59,8 +71,9 @@ public final class GearLayer extends RenderLayer<AvatarRenderState, PlayerModel>
         if (hand == null) {
             hand = new Models(false);
         }
-        collector.order(1).submitModelPart(armOf(hand.gear, ranks, player.tickCount + partial, arm, right), pose, GEAR, light, OverlayTexture.NO_OVERLAY, null);
-        collector.order(2).submitModelPart(armOf(hand.light, ranks, player.tickCount + partial, arm, right), pose, LIGHT, light, OverlayTexture.NO_OVERLAY, null);
+        Material material = Material.of(player);
+        collector.order(1).submitModelPart(armOf(hand.gear, ranks, player.tickCount + partial, arm, right), pose, material.solid, light, OverlayTexture.NO_OVERLAY, null);
+        collector.order(2).submitModelPart(armOf(hand.light, ranks, player.tickCount + partial, arm, right), pose, material.light, light, OverlayTexture.NO_OVERLAY, null);
     }
 
     private static ModelPart armOf(GearModel model, float[] ranks, float time, ModelPart arm, boolean right) {

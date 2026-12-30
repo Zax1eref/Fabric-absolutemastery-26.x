@@ -66,6 +66,6 @@ final class SkillScreen extends Wheel {
     private @Nullable Fusion fusion(int chosen, float age, ItemStack item) {
         Skill skill = SKILLS[chosen];
         float level = Math.min(Skill.MAX_LEVEL, age * 4);
-        return !item.isEmpty() && !skill.tool.test(item) ? null : new Fusion(level, skill, level == Skill.MAX_LEVEL ? Relic.of(skill, this.minecraft.player, item, 0) : null);
+        return !item.isEmpty() && !skill.tool.test(item) ? null : new Fusion(level, skill, Material.of(item), level == Skill.MAX_LEVEL ? Relic.of(skill, this.minecraft.player, item, 0) : null);
     }
 }

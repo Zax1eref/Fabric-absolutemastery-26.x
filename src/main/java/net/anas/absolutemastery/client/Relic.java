@@ -18,7 +18,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import org.jspecify.annotations.Nullable;
 
-import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -28,7 +28,7 @@ import java.util.Map;
  * @param drawn how far the string is pulled back, from 0 to 1
  * @param arrow whether an arrow lies on it
  */
-record Relic(Shape shape, float drawn, boolean arrow) {
+record Relic(Shape shape, Material material, float drawn, boolean arrow) {
     /**
      * Where the hand holds the picture of the item, in its pixels, and how that is turned and scaled so that the tip is at -y and the edge at +x.
      * shortcut: made for the hand poses of the game's own models, look at the model itself if an item of another mod is held at the wrong place.
@@ -61,7 +61,10 @@ record Relic(Shape shape, float drawn, boolean arrow) {
     private record Models(Model solid, Model light) {
     }
 
-    private static final Map<Shape, Models> MODELS = new EnumMap<>(Shape.class);
+    private record Kind(Shape shape, Material material) {
+    }
+
+    private static final Map<Kind, Models> MODELS = new HashMap<>();
 
     static @Nullable Relic of(Skill skill, Player player, ItemStack item, float partialTicks) {
         Shape shape = switch (skill) {
@@ -83,11 +86,11 @@ record Relic(Shape shape, float drawn, boolean arrow) {
         float ticks = player.getUseItem() == item ? player.getTicksUsingItem(partialTicks) : 0;
         boolean loaded = shape == Shape.CROSSBOW && CrossbowItem.isCharged(item);
         float drawn = loaded ? 1 : shape == Shape.BOW ? ticks / BowItem.MAX_DRAW_DURATION : shape == Shape.CROSSBOW ? ticks / CrossbowItem.getChargeDuration(item, player) : 0;
-        return new Relic(shape, Mth.clamp(drawn, 0, 1), loaded || shape == Shape.BOW && ticks > 0);
+        return new Relic(shape, Material.of(item), Mth.clamp(drawn, 0, 1), loaded || shape == Shape.BOW && ticks > 0);
     }
 
     void submit(PoseStack pose, SubmitNodeCollector collector, int light, int inward, Skill skill, float time) {
-        Models models = MODELS.computeIfAbsent(this.shape, shape -> new Models(Arsenal.relic(skill, shape, false), Arsenal.relic(skill, shape, true)));
+        Models models = MODELS.computeIfAbsent(new Kind(this.shape, this.material), kind -> new Models(Arsenal.relic(skill, kind.shape, kind.material, false), Arsenal.relic(skill, kind.shape, kind.material, true)));
         pose.pushPose();
         if (inward != 0 && this.shape != Shape.BOW && this.shape != Shape.CROSSBOW) { // wider than the item, so half of it would be off the screen
             pose.last().pose().translateLocal(inward * 0.12F, 0, -0.2F);
@@ -96,8 +99,8 @@ record Relic(Shape shape, float drawn, boolean arrow) {
         pose.rotateDegrees(Axis.ZP, this.shape.turn);
         // the game draws spears twice as long and half as thick as their picture
         pose.scale(this.shape.size, this.shape.size, this.shape == Shape.SPEAR ? this.shape.size * 2 : this.shape.size);
-        this.submit(pose, collector.order(1), GearLayer.GEAR, models.solid, light, time);
-        this.submit(pose, collector.order(2), GearLayer.LIGHT, models.light, light, time);
+        this.submit(pose, collector.order(1), this.material.solid, models.solid, light, time);
+        this.submit(pose, collector.order(2), this.material.light, models.light, light, time);
         pose.popPose();
     }
 

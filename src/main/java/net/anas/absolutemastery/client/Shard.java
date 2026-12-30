@@ -88,6 +88,6 @@ public final class Shard extends ModelPart.Cube {
     /** Slow waves of light run from the body to the tips. */
     private int light(float along, int fade) {
         float wave = 0.8F + 0.2F * Mth.sin(along * 0.45F - this.flow.time * 0.2F);
-        return ARGB.color(ARGB.alpha(fade), (int) (ARGB.red(this.color) * wave), (int) (ARGB.green(this.color) * wave), (int) (ARGB.blue(this.color) * wave));
+        return ARGB.multiply(fade, ARGB.color(255, (int) (ARGB.red(this.color) * wave), (int) (ARGB.green(this.color) * wave), (int) (ARGB.blue(this.color) * wave)));
     }
 }

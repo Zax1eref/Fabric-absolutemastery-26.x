@@ -9,7 +9,9 @@ import net.minecraft.client.model.player.PlayerModel;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import org.joml.Vector3f;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Map;
@@ -25,11 +27,14 @@ public final class GearModel extends PlayerModel {
     /** Ranks per tick. */
     private static final float SPEED = 0.08F;
 
+    private final @Nullable Material armor;
     private final List<Piece> pieces;
     private final Shard.Flow flow;
 
-    GearModel(ModelPart root, boolean slim, List<Piece> pieces, Shard.Flow flow) {
+    /** @param armor whose pieces these are, or null for the gear of the skills */
+    GearModel(ModelPart root, boolean slim, @Nullable Material armor, List<Piece> pieces, Shard.Flow flow) {
         super(root, slim);
+        this.armor = armor;
         this.pieces = pieces;
         this.flow = flow;
     }
@@ -53,7 +58,36 @@ public final class GearModel extends PlayerModel {
     @Override
     public void setupAnim(AvatarRenderState state) {
         super.setupAnim(state);
-        this.show(state.getData(RANKS), state.ageInTicks);
+        if (this.armor == null) {
+            this.show(state.getData(RANKS), state.ageInTicks);
+        } else {
+            this.grow(state);
+        }
+    }
+
+    /** How far the pieces have come out of armor that is one with the gear, from 0 to 1. */
+    static float fused(float[] ranks) {
+        float most = 0;
+        for (int i = 0; i < ranks.length / 2; i++) {
+            most = Math.max(most, ranks[ranks.length / 2 + i] == 1 ? ranks[i] - 1 : 0);
+        }
+        return Math.min(1, most);
+    }
+
+    private void grow(AvatarRenderState state) {
+        this.flow.time = state.ageInTicks;
+        float size = fused(state.getData(RANKS));
+        ItemStack[] worn = {state.headEquipment, state.chestEquipment, state.legsEquipment, state.feetEquipment};
+        for (Piece piece : this.pieces) {
+            ModelPart part = piece.links().getFirst();
+            part.visible = Material.of(worn[piece.rank()]) == this.armor;
+            if (part.visible) {
+                move(piece, part, state.ageInTicks);
+                part.xScale *= size;
+                part.yScale *= size;
+                part.zScale *= size;
+            }
+        }
     }
 
     /** Expects every part in its own pose. */

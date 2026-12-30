@@ -10,9 +10,9 @@ It belongs to The Absolute Defending: there your body adapts to what hurts you, 
 2. **At 25% you learn its technique,** a special move that comes by itself while you use the skill and gets stronger until 100%.
 3. **At 100% the skill is mastered.** Everything is at its best, and nothing takes that away.
 
-While you use a skill, gear of light, porcelain and gold forms on your body, and it grows with the skill in three steps. It goes a few seconds after you stop. Everybody can see it.
+While you use a skill, gear forms on your body, made of light and of the material of your tool (or of your armor, if you hold none), and it grows with the skill in three steps. It goes a few seconds after you stop. Everybody can see it.
 
-The better you know a skill, the more its gear becomes one with your equipment. Porcelain, gold and lines of light grow over the tool in your hand, from the grip to the tip, and over the armor you wear, from the edges inwards. At 100% nothing is left of the old surface: a tool stays like that whenever you hold it, and the armor whenever the gear is there. It works with the items and armor of other mods and resource packs too. Until then, shields with a banner on them keep their picture and only get the gold and the light, and so do blocks.
+The better you know a skill, the more its gear becomes one with your equipment. A nobler kind of its own material and lines of light grow over the tool in your hand, from the grip to the tip, and over the armor you wear, from the edges inwards. At 100% nothing is left of the old surface: a tool stays like that whenever you hold it, and the armor whenever the gear is there. It works with the items and armor of other mods and resource packs too. Until then, shields with a banner on them keep their picture and only get the gold and the light, and so do blocks.
 
 At 100% the thing in your hand also takes a new shape, made of the gear of its skill:
 
@@ -28,6 +28,23 @@ At 100% the thing in your hand also takes a new shape, made of the gear of its s
 | Digging | The bucket of a digger |
 | Farming | A scythe |
 | Fishing | A rod with a big hook and fish of light around it |
+
+What it is made of gives it another look, and so do the pieces that armor grows at 100% while the gear is there:
+
+| Material | Tools | Armor |
+|---|---|---|
+| Wood | Wood grain, twigs and living leaves | |
+| Stone | Cracked rock, with stones that float around it | |
+| Copper | Copper and verdigris, a coil with two poles | Goggles, a lightning rod, coils and gears |
+| Iron | Riveted steel, a collar with spikes | A crest, large shoulder plates and spikes |
+| Gold | Engraved gold on ivory, a sun with rubies | A crown, a halo and a sun behind the back |
+| Diamond | Facets, crystals that grow and float | Crystals all over |
+| Netherite | Dark plates with glowing cracks, horns and embers | Horns, spines, claws and embers |
+| Leather | | Feathers and fur |
+| Chainmail | | Chains and spikes |
+| Tridents, turtle shells | Scales, fins and corals | A shell with fins and corals |
+
+Bows, crossbows, fishing rods and shields count as wood. Things of other mods are recognized by their names, and everything else, like the mace, is made of porcelain and gold. The light always has the color of the skill.
 
 An axe takes the shape of the skill you used it for last. **What is fused completely never wears out,** and a mastered archer **never runs out of arrows:** bows and crossbows shoot without any in the inventory and use up none. Worn armor does not wear out while the gear is on it.
 
