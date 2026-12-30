@@ -95,12 +95,16 @@ public record Fusion(float level, Skill skill, @Nullable Relic relic) {
 
     // ---------------------------------------------------------------- drawing
 
-    /** Instead of the item. */
-    public boolean submitRelic(PoseStack pose, SubmitNodeCollector collector, int light) {
+    /**
+     * Instead of the item.
+     *
+     * @param inward which way the middle of the screen is, or 0 if this is not seen through the eyes of the player
+     */
+    public boolean submitRelic(PoseStack pose, SubmitNodeCollector collector, int light, int inward) {
         if (this.relic == null) {
             return false;
         }
-        this.relic.submit(pose, collector, light, this.skill, time());
+        this.relic.submit(pose, collector, light, inward, this.skill, time());
         return true;
     }
 

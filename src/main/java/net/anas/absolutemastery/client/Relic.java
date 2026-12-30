@@ -86,9 +86,12 @@ record Relic(Shape shape, float drawn, boolean arrow) {
         return new Relic(shape, Mth.clamp(drawn, 0, 1), loaded || shape == Shape.BOW && ticks > 0);
     }
 
-    void submit(PoseStack pose, SubmitNodeCollector collector, int light, Skill skill, float time) {
+    void submit(PoseStack pose, SubmitNodeCollector collector, int light, int inward, Skill skill, float time) {
         Models models = MODELS.computeIfAbsent(this.shape, shape -> new Models(Arsenal.relic(skill, shape, false), Arsenal.relic(skill, shape, true)));
         pose.pushPose();
+        if (inward != 0 && this.shape != Shape.BOW && this.shape != Shape.CROSSBOW) { // wider than the item, so half of it would be off the screen
+            pose.last().pose().translateLocal(inward * 0.12F, 0, -0.2F);
+        }
         pose.translate(this.shape.x / 16, this.shape.y / 16, this.shape.z / 16);
         pose.rotateDegrees(Axis.ZP, this.shape.turn);
         // the game draws spears twice as long and half as thick as their picture

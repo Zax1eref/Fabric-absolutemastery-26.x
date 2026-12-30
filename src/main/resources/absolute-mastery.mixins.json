@@ -16,7 +16,8 @@
     "client.EquipmentLayerRendererMixin",
     "client.ItemModelResolverMixin",
     "client.LayerRenderStateMixin",
-    "client.MinecraftMixin"
+    "client.MinecraftMixin",
+    "client.ModelPartMixin"
   ],
   "injectors": {
     "defaultRequire": 1

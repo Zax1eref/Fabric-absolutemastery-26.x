@@ -10,7 +10,7 @@ import org.joml.Vector3f;
 import java.util.Set;
 
 /** A box that can get narrower towards its end and lean back, for blades, plates and wings. It grows along -y. */
-final class Shard extends ModelPart.Cube {
+public final class Shard extends ModelPart.Cube {
     /** What a side looks like: a square of the texture that is stretched over it, base at the top. */
     enum Panel {
         PLATE, BLADE, CRYSTAL, VENT, CORE, LIGHT, ENERGY, EDGE, RING, LEAF
