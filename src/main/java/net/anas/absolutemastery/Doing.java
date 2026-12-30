@@ -75,6 +75,8 @@ public final class Doing {
     private int lastHit;
     /** While a technique hits and breaks things, which must not set off the next one. */
     private boolean busy;
+    /** Where all items and experience fall while a vein breaks. */
+    public static @Nullable BlockPos heap;
 
     void practise(Skill skill, float amount) {
         this.learned.merge(skill, amount, Float::sum);
@@ -297,7 +299,7 @@ public final class Doing {
                 int reach = farming / 25;
                 List<BlockPos> field = new ArrayList<>();
                 BlockPos.betweenClosed(pos.offset(-reach, -1, -reach), pos.offset(reach, 1, reach)).forEach(at -> field.add(at.immutable()));
-                this.breakAll(player, field, Doing::ripe);
+                this.breakAll(player, field, Doing::ripe, null);
             }
             return;
         }
@@ -324,7 +326,7 @@ public final class Doing {
         }
         if (!this.busy && most > 0 && technique(player, skill) && !player.isShiftKeyDown()) {
             List<BlockPos> more = connected(level, pos, state.getBlock(), most, skill);
-            this.breakAll(player, more, other -> other.is(state.getBlock()));
+            this.breakAll(player, more, other -> other.is(state.getBlock()), skill == MINING ? pos : null);
         }
     }
 
@@ -362,12 +364,13 @@ public final class Doing {
         return skill == WOODCUTTING && !tree ? List.of() : List.copyOf(found);
     }
 
-    private void breakAll(ServerPlayer player, List<BlockPos> blocks, Predicate<BlockState> which) {
+    private void breakAll(ServerPlayer player, List<BlockPos> blocks, Predicate<BlockState> which, @Nullable BlockPos together) {
         if (this.busy) {
             return;
         }
         Item tool = player.getMainHandItem().getItem();
         this.busy = true;
+        heap = together;
         try {
             for (BlockPos pos : blocks) {
                 if (!player.getMainHandItem().is(tool)) {
@@ -378,6 +381,7 @@ public final class Doing {
                 }
             }
         } finally {
+            heap = null;
             this.busy = false;
         }
     }

@@ -3,6 +3,7 @@
   "package": "net.anas.absolutemastery.mixin",
   "compatibilityLevel": "JAVA_25",
   "mixins": [
+    "BlockMixin",
     "FishingHookMixin",
     "FishingRodItemMixin",
     "ItemStackMixin",

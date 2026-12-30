@@ -64,7 +64,7 @@ The numbers are those of a mastered skill.
 | Polearms | Hitting with spears and tridents, also thrown | 60% more damage, 1.5 blocks more reach | **Impale:** every second hit goes through everything in a line | A circle of spears |
 | Archery | Hitting with arrows and other projectiles | Twice the damage | **Ricochet:** every arrow goes on to 4 more enemies | A quiver, a bow and sights |
 | Blocking | Blocking with a shield | No knockback behind a shield | **Riposte:** all blocked damage goes back to the attacker | A wall of floating shields |
-| Mining | Breaking stone and ores with a pickaxe | 150% faster, 50% chance of twice the ore | **Vein breaker:** 25 connected ores at once | A lamp, a drill and crystals |
+| Mining | Breaking stone and ores with a pickaxe | 150% faster, 50% chance of twice the ore | **Vein breaker:** 25 connected ores at once, and everything drops where you dig | A lamp, a drill and crystals |
 | Woodcutting | Breaking logs | 150% faster with an axe | **Timber:** 100 logs of a tree at once | Circular saws |
 | Digging | Digging with a shovel | 150% faster | **Earth mover:** 8 more blocks at once | Claws and two digger arms |
 | Farming | Planting, cutting ripe crops | Always a double harvest | **Great harvest:** ripe crops up to 4 blocks around too, and all are planted again | Leaves, a wreath and a scythe |

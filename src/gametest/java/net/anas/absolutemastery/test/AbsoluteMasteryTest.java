@@ -10,10 +10,13 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.arrow.Arrow;
@@ -210,6 +213,36 @@ public class AbsoluteMasteryTest {
             all.forEach(LivingEntity::discard);
             done(helper, player);
         });
+    }
+
+    @GameTest
+    public void veinDropsWhereYouDig(GameTestHelper helper) {
+        ServerPlayer player = player(helper);
+        List<BlockPos> row = BlockPos.betweenClosedStream(1, 1, 5, 7, 1, 5).map(BlockPos::immutable).toList();
+        fill(helper, row, Blocks.DIAMOND_ORE);
+        hold(player, Items.DIAMOND_PICKAXE);
+        set(player, MINING, 100);
+        dig(helper, player, row.getFirst());
+        equal(helper, count(helper, Blocks.DIAMOND_ORE), 0);
+        List<Entity> drops = drops(helper, row.getFirst());
+        helper.assertTrue(drops.stream().mapToInt(drop -> drop instanceof ItemEntity item ? item.getItem().getCount() : 0).sum() >= 7, Component.literal("diamonds are missing"));
+        helper.assertTrue(drops.stream().anyMatch(ExperienceOrb.class::isInstance), Component.literal("no experience"));
+        // later blocks drop at their own place again
+        fill(helper, List.of(row.getLast()), Blocks.DIAMOND_ORE);
+        dig(helper, player, row.getLast());
+        drops(helper, row.getLast());
+        done(helper, player);
+    }
+
+    /** All items and experience around, which have to be in this block. */
+    private static List<Entity> drops(GameTestHelper helper, BlockPos where) {
+        List<Entity> drops = helper.getLevel().getEntities((Entity) null, helper.getBounds(), entity -> entity instanceof ItemEntity || entity instanceof ExperienceOrb);
+        helper.assertFalse(drops.isEmpty(), Component.literal("nothing dropped"));
+        for (Entity drop : drops) {
+            equal(helper, drop.blockPosition(), helper.absolutePos(where));
+            drop.discard();
+        }
+        return drops;
     }
 
     @GameTest(maxTicks = 100)
